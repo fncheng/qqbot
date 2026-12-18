@@ -35,7 +35,7 @@ QQ 私聊或群聊消息
 - Node.js 24 或更高版本。
 - pnpm 10。
 - PostgreSQL 16。
-- 可用的模型服务商 API Key，以及兼容 OpenAI Chat Completions 的服务。
+- 可用的模型服务商 API Key，以及兼容 OpenAI Chat Completions 或 Gemini 原生 generateContent 的服务。
 - NapCatQQ 和一个用于登录 NapCatQQ 的 QQ 账号。
 
 建议为机器人准备单独的 QQ 账号，不要使用日常主账号。QQ 账号和密码不需要写入本项目的 `.env`；登录操作应在 NapCatQQ 中完成。使用个人 QQ 账号运行非官方机器人可能触发平台风控，请自行评估使用风险。
@@ -74,6 +74,7 @@ NAPCAT_TOKEN=与NapCatQQ中配置的Token一致
 BOT_OWNER_QQ=机器人所有者的QQ号
 ALLOWED_GROUP_IDS=允许使用机器人的QQ群号
 GROUP_SUMMARY_ENABLED_GROUP_IDS=已同意归档并启用每日总结的QQ群号
+LLM_PROVIDER=openai
 OPENAI_API_KEY=模型服务商APIKey
 OPENAI_BASE_URL=模型服务商的OpenAI兼容API基础地址
 OPENAI_MODEL=gpt-4.1-mini
@@ -88,11 +89,12 @@ LLM_REASONING_EFFORT=
 - `ALLOWED_GROUP_IDS`：允许机器人回复的 QQ 群号，多个群号使用英文逗号分隔，例如 `123456,789012`。留空时机器人不会回复任何群消息。
 - `GROUP_SUMMARY_ENABLED_GROUP_IDS`：已显式同意文本归档和每日总结的群号，必须是 `ALLOWED_GROUP_IDS` 的子集。多个群号使用英文逗号分隔；留空时默认关闭归档。
 - `GROUP_SUMMARY_TIMEZONE`：每日总结的自然日时区，默认 `Asia/Shanghai`。`GROUP_SUMMARY_RETENTION_DAYS` 默认 `7`，原始文本到期后会由每小时运行的清理任务删除；可通过 `GROUP_SUMMARY_CLEANUP_INTERVAL_MS` 调整周期。
+- `LLM_PROVIDER`：`openai`（默认）使用 OpenAI-compatible Chat Completions，`gemini` 使用原生 generateContent；只校验选中组，不自动回退。Gemini 的配置与部署步骤见[部署指南](docs/deployment.md)。
 - `OPENAI_API_KEY`：变量名为兼容历史配置而保留；接入 DeepSeek 或阿里云百炼时填写对应服务商的 API Key，不是 OpenAI API Key。
 - `OPENAI_BASE_URL`：服务商的 OpenAI-compatible API 基础地址；直接使用 OpenAI 时可以留空。
 - `OPENAI_MODEL`：服务商提供的模型名称，必须与 `OPENAI_BASE_URL` 对应。
-- `LLM_REASONING_EFFORT`：留空时不发送推理参数，由模型决定默认行为；`none` 请求关闭推理；`minimal`、`low`、`medium`、`high`、`xhigh` 请求相应推理强度。仅支持标准 `reasoning_effort` 参数的模型服务可使用此配置；当前 `gpt-4.1-mini` 不需要配置，应保持留空。
-- `OPENAI_SYSTEM_PROMPT`：机器人的系统提示词。
+- `LLM_REASONING_EFFORT`：仅 OpenAI 模式生效。留空时不发送推理参数，由模型决定默认行为；`none` 请求关闭推理；`minimal`、`low`、`medium`、`high`、`xhigh` 请求相应推理强度。仅支持标准 `reasoning_effort` 参数的模型服务可使用此配置；当前 `gpt-4.1-mini` 不需要配置，应保持留空。
+- `OPENAI_SYSTEM_PROMPT`：两种协议共用的机器人系统提示词，名称保留以兼容现有部署。
 
 DeepSeek 配置示例：
 
@@ -236,7 +238,7 @@ pong
 @机器人 请评论这条消息
 ```
 
-机器人会通过 NapCat 回查被引用消息。旧消息或已撤回消息可能无法读取；图片识别要求当前模型和 OpenAI-compatible 服务商支持 Chat Completions 的 `image_url` 内容段。
+机器人会通过 NapCat 回查被引用消息。旧消息或已撤回消息可能无法读取；OpenAI 模式下图片识别要求当前模型和服务商支持 Chat Completions 的 `image_url` 内容段。Gemini 原生模式仅接受 Base64 图片 data URL，QQ 引用的 HTTP 图片会使请求失败，QQ 端沿用通用失败提示。
 
 如已为该群设置 `GROUP_SUMMARY_ENABLED_GROUP_IDS`，未 `@机器人` 的普通文本会被静默保存，用于本群每日总结；图片、文件、语音、空文本以及所有 `@机器人` 交互均不会归档。启用前应在群内告知成员文本保存期限与模型服务商的数据处理范围。
 

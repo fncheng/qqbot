@@ -9,7 +9,7 @@ import { mapOneBotMessage } from './gateway/qq/mapper.js'
 import { createQqQuotedMessageResolver } from './gateway/qq/quoted-message-resolver.js'
 import { createQqSender } from './gateway/qq/sender.js'
 import { createHttpServer } from './http/server.js'
-import { createOpenAiCompatibleProvider } from './llm/openai-compatible-provider.js'
+import { createLlmProvider } from './llm/provider-factory.js'
 import { BotRouter } from './bot/router.js'
 import { GroupSummaryService } from './services/group-summary-service.js'
 import { createLogger, safeError } from './utils/logger.js'
@@ -29,7 +29,7 @@ const oneBot = new OneBotClient({
 const gateway = createQqSender(oneBot)
 const quotedMessageResolver = createQqQuotedMessageResolver(oneBot)
 const commands = new CommandRegistry(createBuiltinCommands(repository))
-const llm = createOpenAiCompatibleProvider(config.OPENAI_API_KEY, config.OPENAI_MODEL, config.OPENAI_BASE_URL, config.LLM_REASONING_EFFORT)
+const llm = createLlmProvider(config)
 const groupSummaryService = new GroupSummaryService({ config, repository: groupSummaryRepository, llm })
 const router = new BotRouter({ config, repository, groupSummaryService, llm, quotedMessageResolver, gateway, commands, logger })
 const http = createHttpServer(database, oneBot)

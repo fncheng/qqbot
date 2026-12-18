@@ -206,7 +206,8 @@ NAPCAT_GID=上一步id-g输出的数字
 NAPCAT_TOKEN=替换为强随机Token
 BOT_OWNER_QQ=你自己的QQ号
 ALLOWED_GROUP_IDS=允许使用机器人的QQ群号
-OPENAI_API_KEY=替换为真实OpenAIAPIKey
+LLM_PROVIDER=openai
+OPENAI_API_KEY=替换为所选OpenAI兼容服务的APIKey
 ```
 
 可以在服务器上生成 PostgreSQL 密码和 NapCat Token：
@@ -227,7 +228,23 @@ openssl rand -hex 32
 - `NAPCAT_TOKEN`：本项目连接 NapCatQQ WebSocket 时使用的鉴权 Token，稍后还要在 NapCatQQ WebUI 中填写同一个值。
 - `BOT_OWNER_QQ`：机器人所有者的个人 QQ 号，可以留空。它不是机器人 QQ 号，当前版本也没有额外的所有者管理指令。
 - `ALLOWED_GROUP_IDS`：允许机器人回复的 QQ 群号。多个群号使用英文逗号分隔，例如 `123456789,987654321`。留空时机器人不会回复任何群消息。
-- `OPENAI_BASE_URL`：直接使用 OpenAI 时留空；使用兼容服务时填写完整 API 基础地址。
+- `LLM_PROVIDER`：`openai`（默认）使用 Chat Completions，`gemini` 使用原生 generateContent；两组配置可以共存，但只校验选中组，不自动切换或失败回退。聊天与群聊总结共用所选服务。
+- `OPENAI_BASE_URL`：直接使用 OpenAI 时留空；使用兼容服务时填写完整 API 基础地址。OpenAI 模式必须填写 `OPENAI_API_KEY` 与 `OPENAI_MODEL`。
+- `OPENAI_SYSTEM_PROMPT` 与 `LLM_HISTORY_LIMIT`：两种协议共用，系统提示词名称为兼容部署而保留。`LLM_REASONING_EFFORT` 仅用于 OpenAI，Gemini 忽略该配置。
+
+使用 Gemini 原生服务时，将上面的模型配置改为以下内容，并填写服务商实际支持的模型 ID：
+
+```dotenv
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=替换为Gemini服务商APIKey
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+GEMINI_MODEL=替换为服务商模型ID
+GEMINI_AUTH_MODE=x-goog-api-key
+```
+
+`GEMINI_BASE_URL` 是 HTTP(S) 版本基础路径，允许第三方路径前缀，不能包含用户名密码、查询、片段、`/models` 或 `:generateContent`；程序自动追加模型方法路径。默认发送 `x-goog-api-key` 认证头；第三方明确要求 Bearer 时改为 `GEMINI_AUTH_MODE=bearer`，只会发送选定的一种认证头。第三方需实现 Gemini 原生请求与响应契约，OpenAI 兼容接口仍使用 `LLM_PROVIDER=openai`。
+
+Gemini 原生图片只接受标准 Base64 data URL，QQ 引用的 HTTP 图片会导致本次请求失败，QQ 端仍显示通用错误。不会下载远程图片。原生请求超时为 60 秒，禁止重定向；日志不记录原始响应正文。实际模型、网络和鉴权须通过真实 QQ 对话与群聊总结验收，健康检查成功不代表模型调用成功。
 
 机器人 QQ 号和 QQ 密码不写入 `.env`。机器人 QQ 号将在 NapCatQQ WebUI 中扫码登录，项目会从 OneBot 事件的 `self_id` 自动识别它。
 
@@ -442,9 +459,11 @@ sudo docker compose -f docker-compose.server.yml up -d
 
 ### 修改一般机器人配置
 
+首次使用 Gemini 原生协议前，必须先更新到包含该适配器的业务镜像或源码；旧镜像仅修改环境变量无法获得新功能。回退时设置 `LLM_PROVIDER=openai` 并填写可用 OpenAI 兼容配置，再按下文重新创建容器，无需数据库迁移。
+
 运行中的容器不会自动重新读取 `.env`。修改实际生效的 `.env` 后，必须重新创建 `qq-bot` 容器；仅执行 `restart qq-bot` 不会加载新的环境变量。`.env.server.example` 只是模板，修改它不会影响已部署服务。
 
-适用于 `ALLOWED_GROUP_IDS`、`OPENAI_API_KEY`、`OPENAI_BASE_URL`、`OPENAI_MODEL`、`LLM_REASONING_EFFORT`、`OPENAI_SYSTEM_PROMPT`、`LLM_HISTORY_LIMIT` 等一般机器人配置：
+适用于 `ALLOWED_GROUP_IDS`、`LLM_PROVIDER`、`GEMINI_API_KEY`、`GEMINI_BASE_URL`、`GEMINI_MODEL`、`GEMINI_AUTH_MODE`、`OPENAI_API_KEY`、`OPENAI_BASE_URL`、`OPENAI_MODEL`、`LLM_REASONING_EFFORT`、`OPENAI_SYSTEM_PROMPT`、`LLM_HISTORY_LIMIT` 等一般机器人配置：
 
 ```bash
 sudo docker compose -f docker-compose.server.yml up -d --force-recreate qq-bot
